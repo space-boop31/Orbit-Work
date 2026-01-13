@@ -1,7 +1,8 @@
 const prisma = require("../prisma");
 
-async function getAllUsers() {
+async function listUsers() {
   return prisma.user.findMany({
+    orderBy: { createdAt: "desc" },
     select: {
       id: true,
       name: true,
@@ -9,16 +10,13 @@ async function getAllUsers() {
       role: true,
       department: true,
       createdAt: true,
-    },
-    orderBy: {
-      createdAt: "desc",
     },
   });
 }
 
-async function getUserById(userId) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
+async function getUserById(id) {
+  return prisma.user.findUnique({
+    where: { id },
     select: {
       id: true,
       name: true,
@@ -28,15 +26,10 @@ async function getUserById(userId) {
       createdAt: true,
     },
   });
-
-  if (!user) {
-    throw new Error("User not found");
-  }
-
-  return user;
 }
 
 module.exports = {
-  getAllUsers,
+  listUsers,
   getUserById,
 };
+

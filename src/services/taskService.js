@@ -1,63 +1,32 @@
 const prisma = require("../prisma");
 
-async function createTask(taskData, createdById) {
-  const { title, description, priority, status, dueDate, assignedToUserIds } = taskData;
+async function createTask(data, employerId) {
+  const { title, description, priority, status, dueDate, assignedToUserIds = [] } = data;
 
-  const task = await prisma.task.create({
+  return prisma.task.create({
     data: {
       title,
       description,
-      priority: priority || "MEDIUM",
-      status: status || "PENDING",
+      priority,
+      status,
       dueDate: dueDate ? new Date(dueDate) : null,
-      createdById,
+      createdBy: { connect: { id: employerId } },
       assignedTo: {
-        connect: assignedToUserIds?.map((id) => ({ id })) || [],
+        connect: assignedToUserIds.map((id) => ({ id })),
       },
     },
     include: {
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      assignedTo: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
+      assignedTo: true,
+      createdBy: true,
     },
   });
-
-  return task;
 }
 
-async function getTasksForUser(userId, userRole) {
-  if (userRole === "EMPLOYER") {
+async function listTasksForUser(user) {
+  if (user.role === "EMPLOYER") {
     return prisma.task.findMany({
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-        assignedTo: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy: { createdAt: "desc" },
+      include: { assignedTo: true, createdBy: true },
     });
   }
 
@@ -65,139 +34,57 @@ async function getTasksForUser(userId, userRole) {
     where: {
       assignedTo: {
         some: {
-          id: userId,
+          id: user.id,
         },
       },
     },
-    include: {
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      assignedTo: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
+    orderBy: { createdAt: "desc" },
+    include: { assignedTo: true, createdBy: true },
   });
 }
 
-async function updateTask(taskId, updateData, userId, userRole) {
-  const task = await prisma.task.findUnique({
+async function updateTask(taskId, user, updates) {
+  const existing = await prisma.task.findUnique({
     where: { id: taskId },
-    include: {
-      assignedTo: true,
-    },
+    include: { assignedTo: true },
   });
 
-  if (!task) {
-    throw new Error("Task not found");
+  if (!existing) {
+    const error = new Error("Task not found");
+    error.status = 404;
+    throw error;
   }
 
-  if (userRole === "EMPLOYEE") {
-    const isAssigned = task.assignedTo.some((user) => user.id === userId);
+  if (user.role !== "EMPLOYER") {
+    const isAssigned = existing.assignedTo.some((u) => u.id === user.id);
     if (!isAssigned) {
-      throw new Error("You can only update tasks assigned to you");
+      const error = new Error("You can only update tasks assigned to you");
+      error.status = 403;
+      throw error;
     }
-
-    if (updateData.status === undefined) {
-      throw new Error("Employees can only update task status");
-    }
-
-    return prisma.task.update({
-      where: { id: taskId },
-      data: {
-        status: updateData.status,
-      },
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-        assignedTo: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-    });
   }
 
-  const updatePayload = {};
-  if (updateData.title !== undefined) updatePayload.title = updateData.title;
-  if (updateData.description !== undefined) updatePayload.description = updateData.description;
-  if (updateData.priority !== undefined) updatePayload.priority = updateData.priority;
-  if (updateData.status !== undefined) updatePayload.status = updateData.status;
-  if (updateData.dueDate !== undefined) {
-    updatePayload.dueDate = updateData.dueDate ? new Date(updateData.dueDate) : null;
-  }
-
-  if (updateData.assignedToUserIds !== undefined) {
-    await prisma.task.update({
-      where: { id: taskId },
-      data: {
-        assignedTo: {
-          set: updateData.assignedToUserIds.map((id) => ({ id })),
-        },
-      },
-    });
-  }
+  const allowedUpdates = user.role === "EMPLOYER"
+    ? updates
+    : { status: updates.status };
 
   return prisma.task.update({
     where: { id: taskId },
-    data: updatePayload,
-    include: {
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      assignedTo: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-    },
+    data: allowedUpdates,
+    include: { assignedTo: true, createdBy: true },
   });
 }
 
 async function deleteTask(taskId) {
-  const task = await prisma.task.findUnique({
+  return prisma.task.delete({
     where: { id: taskId },
   });
-
-  if (!task) {
-    throw new Error("Task not found");
-  }
-
-  await prisma.task.delete({
-    where: { id: taskId },
-  });
-
-  return { message: "Task deleted successfully" };
 }
 
 module.exports = {
   createTask,
-  getTasksForUser,
+  listTasksForUser,
   updateTask,
   deleteTask,
 };
+

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OrbitWork - Employee Management Dashboard</title>
+    <title>Employee Management Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,7 +11,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./styles.css" />
-    <!-- React via CDN -->
+    <!-- React via CDN so we can keep this as a single HTML file -->
     <script
       crossorigin
       src="https://unpkg.com/react@18/umd/react.development.js"
@@ -131,13 +131,27 @@
         return (
           <header className="site-header">
             <div className="container header-inner">
-              <div className="logo">
+              <a href="#" className="logo">
                 <span className="logo-mark">∑</span>
                 <span className="logo-text">
                   <span className="logo-name">OrbitWork</span>
                   <span className="logo-tagline">Employee management</span>
                 </span>
-              </div>
+              </a>
+              <nav className="nav">
+                <a href="#" className="nav-link">
+                  Dashboard
+                </a>
+                <a href="#" className="nav-link">
+                  Employees
+                </a>
+                <a href="#" className="nav-link">
+                  Tasks
+                </a>
+                <a href="#" className="nav-link">
+                  Events
+                </a>
+              </nav>
               <div className="header-cta">
                 <div className="role-toggle">
                   <button
@@ -272,27 +286,25 @@
                   </div>
                 </div>
 
-                <div className="hero-side-cards">
-                  <div className="hero-card hero-card-side">
-                    <div className="side-label">
-                      {isEmployer ? "Upcoming events" : "Next event"}
-                    </div>
-                    <div className="side-value">{stats.upcomingEvents}</div>
-                    <div className="side-pill pill-soft">
-                      {isEmployer ? "Company & teams" : stats.nextEventLabel}
-                    </div>
+                <div className="hero-card hero-card-side hero-card-bottom-left">
+                  <div className="side-label">
+                    {isEmployer ? "Employee workload" : "Today’s focus"}
                   </div>
+                  <div className="side-value good">
+                    {isEmployer ? `${stats.workloadBalanced}%` : stats.todayFocusCount}
+                  </div>
+                  <div className="side-pill">
+                    {isEmployer ? "Balanced" : "Stay on track"}
+                  </div>
+                </div>
 
-                  <div className="hero-card hero-card-side">
-                    <div className="side-label">
-                      {isEmployer ? "Employee workload" : "Today's focus"}
-                    </div>
-                    <div className="side-value good">
-                      {isEmployer ? `${stats.workloadBalanced}%` : stats.todayFocusCount}
-                    </div>
-                    <div className="side-pill">
-                      {isEmployer ? "Balanced" : "Stay on track"}
-                    </div>
+                <div className="hero-card hero-card-side hero-card-top-right">
+                  <div className="side-label">
+                    {isEmployer ? "Upcoming events" : "Next event"}
+                  </div>
+                  <div className="side-value">{stats.upcomingEvents}</div>
+                  <div className="side-pill pill-soft">
+                    {isEmployer ? "Company & teams" : stats.nextEventLabel}
                   </div>
                 </div>
               </div>
@@ -412,7 +424,7 @@
           const inProgress = tasks.filter((t) => t.status === "In Progress").length;
           const completed = tasks.filter((t) => t.status === "Completed").length;
           const activeTasks = pending + inProgress;
-          const completedThisWeek = completed;
+          const completedThisWeek = completed; // placeholder
           const completionRate = tasks.length
             ? (completed / tasks.length) * 100
             : 0;
@@ -618,7 +630,7 @@
           myTasks: myTasks.length,
           completedThisWeek: myCompleted,
           completionRate: myTasks.length ? (myCompleted / myTasks.length) * 100 : 0,
-          deltaText: "+ you're on track",
+          deltaText: "+ you’re on track",
           pending: myTasks.filter((t) => t.status === "Pending").length,
           inProgress: myTasks.filter((t) => t.status === "In Progress").length,
           completed: myCompleted,
@@ -650,7 +662,7 @@
 
             <section className="logos">
               <div className="container logos-inner">
-                <p className="logos-label">You're working with</p>
+                <p className="logos-label">You’re working with</p>
                 <div className="logos-row">
                   {users
                     .filter((u) => u.id !== me.id)
@@ -677,7 +689,7 @@
                     <div className="feature-icon feature-icon-blue" />
                     <h3 className="feature-title">My tasks</h3>
                     <p className="feature-body">
-                      Stay ahead of what's next with a focused view of your assigned work.
+                      Stay ahead of what’s next with a focused view of your assigned work.
                     </p>
                     {myTasks.map((task) => (
                       <TaskCard
@@ -744,45 +756,6 @@
               </div>
             </section>
           </>
-        );
-      }
-
-      function DashboardRoutes({
-        role,
-        tasks,
-        events,
-        users,
-        todos,
-        onTaskUpdate,
-        onTaskDelete,
-        onCreateTask,
-        onCreateEvent,
-        onToggleTodo,
-        onCreateTodo,
-      }) {
-        if (role === ROLES.EMPLOYER) {
-          return (
-            <EmployerDashboard
-              tasks={tasks}
-              events={events}
-              users={users}
-              onTaskUpdate={onTaskUpdate}
-              onTaskDelete={onTaskDelete}
-              onCreateTask={onCreateTask}
-              onCreateEvent={onCreateEvent}
-            />
-          );
-        }
-
-        return (
-          <EmployeeDashboard
-            tasks={tasks}
-            todos={todos}
-            events={events}
-            users={users}
-            onToggleTodo={onToggleTodo}
-            onCreateTodo={onCreateTodo}
-          />
         );
       }
 
@@ -857,19 +830,28 @@
             <div className="page">
               <Header />
               <main>
-                <DashboardRoutes
-                  role={role}
-                  tasks={tasks}
-                  events={events}
-                  users={users}
-                  todos={todos}
-                  onTaskUpdate={handleTaskStatusUpdate}
-                  onTaskDelete={handleTaskDelete}
-                  onCreateTask={handleCreateTask}
-                  onCreateEvent={handleCreateEvent}
-                  onToggleTodo={handleToggleTodo}
-                  onCreateTodo={handleCreateTodo}
-                />
+                <RoleGuard allow={[ROLES.EMPLOYER]}>
+                  <EmployerDashboard
+                    tasks={tasks}
+                    events={events}
+                    users={users}
+                    onTaskUpdate={handleTaskStatusUpdate}
+                    onTaskDelete={handleTaskDelete}
+                    onCreateTask={handleCreateTask}
+                    onCreateEvent={handleCreateEvent}
+                  />
+                </RoleGuard>
+
+                <RoleGuard allow={[ROLES.EMPLOYEE]}>
+                  <EmployeeDashboard
+                    tasks={tasks}
+                    todos={todos}
+                    events={events}
+                    users={users}
+                    onToggleTodo={handleToggleTodo}
+                    onCreateTodo={handleCreateTodo}
+                  />
+                </RoleGuard>
               </main>
 
               <footer className="site-footer">
@@ -898,3 +880,4 @@
     </script>
   </body>
 </html>
+

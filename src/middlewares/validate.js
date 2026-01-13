@@ -1,20 +1,26 @@
-const { z } = require("zod");
+const { ZodError } = require("zod");
 
 function validate(schema) {
   return (req, res, next) => {
     try {
-      schema.parse(req.body);
+      const parsed = schema.parse({
+        body: req.body,
+        query: req.query,
+        params: req.params,
+      });
+      req.validated = parsed;
       next();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
+    } catch (err) {
+      if (err instanceof ZodError) {
         return res.status(400).json({
-          error: "Validation error",
-          details: error.errors,
+          message: "Validation failed",
+          errors: err.errors,
         });
       }
-      next(error);
+      next(err);
     }
   };
 }
 
 module.exports = validate;
+

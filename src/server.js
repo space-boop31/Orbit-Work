@@ -30,5 +30,7 @@ app.use("/events", eventRoutes);
 app.use(errorHandler);
 
 app.listen(PORT, () => {
+  // eslint-disable-next-line no-console
   console.log(`OrbitWork API listening on port ${PORT}`);
 });
+

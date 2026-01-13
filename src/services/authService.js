@@ -2,94 +2,54 @@ const bcrypt = require("bcryptjs");
 const prisma = require("../prisma");
 const { signToken } = require("../utils/jwt");
 
-async function registerUser(userData) {
-  const { name, email, password, role, department } = userData;
-
-  const existingUser = await prisma.user.findUnique({
-    where: { email },
-  });
-
-  if (existingUser) {
-    throw new Error("User with this email already exists");
+async function registerUser({ name, email, password, role, department }) {
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    const error = new Error("Email is already registered");
+    error.status = 400;
+    throw error;
   }
 
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashed = await bcrypt.hash(password, 10);
 
   const user = await prisma.user.create({
     data: {
       name,
       email,
-      password: hashedPassword,
+      password: hashed,
       role,
       department,
     },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      department: true,
-      createdAt: true,
-    },
   });
 
   const token = signToken({ userId: user.id, role: user.role });
 
-  return { user, token };
+  const { password: _, ...safeUser } = user;
+  return { user: safeUser, token };
 }
 
-async function loginUser(email, password) {
-  const user = await prisma.user.findUnique({
-    where: { email },
-  });
-
+async function loginUser({ email, password }) {
+  const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
-    throw new Error("Invalid email or password");
+    const error = new Error("Invalid email or password");
+    error.status = 401;
+    throw error;
   }
 
-  const isValidPassword = await bcrypt.compare(password, user.password);
-
-  if (!isValidPassword) {
-    throw new Error("Invalid email or password");
+  const match = await bcrypt.compare(password, user.password);
+  if (!match) {
+    const error = new Error("Invalid email or password");
+    error.status = 401;
+    throw error;
   }
 
   const token = signToken({ userId: user.id, role: user.role });
-
-  return {
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      department: user.department,
-      createdAt: user.createdAt,
-    },
-    token,
-  };
-}
-
-async function getCurrentUser(userId) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      department: true,
-      createdAt: true,
-    },
-  });
-
-  if (!user) {
-    throw new Error("User not found");
-  }
-
-  return user;
+  const { password: _, ...safeUser } = user;
+  return { user: safeUser, token };
 }
 
 module.exports = {
   registerUser,
   loginUser,
-  getCurrentUser,
 };
+

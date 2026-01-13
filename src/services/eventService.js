@@ -1,61 +1,30 @@
 const prisma = require("../prisma");
 
-async function createEvent(eventData, createdById) {
-  const { title, date, scope, participantIds } = eventData;
+async function createEvent(data, employerId) {
+  const { title, date, scope, participantIds = [] } = data;
 
-  const event = await prisma.event.create({
+  return prisma.event.create({
     data: {
       title,
       date: new Date(date),
-      scope: scope || "COMPANY",
-      createdById,
+      scope,
+      createdBy: { connect: { id: employerId } },
       participants: {
-        connect: participantIds?.map((id) => ({ id })) || [],
+        connect: participantIds.map((id) => ({ id })),
       },
     },
     include: {
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      participants: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
+      participants: true,
+      createdBy: true,
     },
   });
-
-  return event;
 }
 
-async function getEventsForUser(userId, userRole) {
-  if (userRole === "EMPLOYER") {
+async function listEventsForUser(user) {
+  if (user.role === "EMPLOYER") {
     return prisma.event.findMany({
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-        participants: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-      orderBy: {
-        date: "asc",
-      },
+      orderBy: { date: "asc" },
+      include: { participants: true, createdBy: true },
     });
   }
 
@@ -65,53 +34,23 @@ async function getEventsForUser(userId, userRole) {
         { scope: "COMPANY" },
         {
           participants: {
-            some: {
-              id: userId,
-            },
+            some: { id: user.id },
           },
         },
       ],
     },
-    include: {
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      participants: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-    },
-    orderBy: {
-      date: "asc",
-    },
+    orderBy: { date: "asc" },
+    include: { participants: true, createdBy: true },
   });
 }
 
-async function deleteEvent(eventId) {
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
-  });
-
-  if (!event) {
-    throw new Error("Event not found");
-  }
-
-  await prisma.event.delete({
-    where: { id: eventId },
-  });
-
-  return { message: "Event deleted successfully" };
+async function deleteEvent(id) {
+  return prisma.event.delete({ where: { id } });
 }
 
 module.exports = {
   createEvent,
-  getEventsForUser,
+  listEventsForUser,
   deleteEvent,
 };
+

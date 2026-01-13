@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -33,56 +30,59 @@ enum EventScope {
 }
 
 model User {
-  id          String   @id @default(uuid())
-  name        String
-  email       String   @unique
-  password    String
-  role        Role
-  department  String?
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  name       String
+  email      String   @unique
+  password   String
+  role       Role
+  department String?
+  createdAt  DateTime @default(now())
 
-  createdTasks    Task[]    @relation("TaskCreator")
-  assignedTasks   Task[]    @relation("TaskAssignee")
+  createdTasks    Task[]   @relation("TasksCreated")
+  assignedTasks   Task[]   @relation("TasksAssigned", references: [id])
   todos           Todo[]
-  createdEvents   Event[]   @relation("EventCreator")
-  participantEvents Event[] @relation("EventParticipants")
+  createdEvents   Event[]  @relation("EventsCreated")
+  participatingIn Event[]  @relation("EventParticipants", references: [id])
 }
 
 model Task {
-  id          String       @id @default(uuid())
+  id          String       @id @default(cuid())
   title       String
   description String?
   priority    TaskPriority @default(MEDIUM)
   status      TaskStatus   @default(PENDING)
   dueDate     DateTime?
-  createdById String
   createdAt   DateTime     @default(now())
 
-  createdBy User    @relation("TaskCreator", fields: [createdById], references: [id])
-  assignedTo User[] @relation("TaskAssignee")
-  todos      Todo[]
+  createdBy   User         @relation("TasksCreated", fields: [createdById], references: [id])
+  createdById String
+
+  assignedTo  User[]       @relation("TasksAssigned")
+  todos       Todo[]
 }
 
 model Todo {
-  id        String   @id @default(uuid())
+  id        String   @id @default(cuid())
   title     String
   completed Boolean  @default(false)
-  userId    String
-  taskId    String?
   createdAt DateTime @default(now())
 
-  user User  @relation(fields: [userId], references: [id])
-  task Task? @relation(fields: [taskId], references: [id])
+  user   User  @relation(fields: [userId], references: [id])
+  userId String
+
+  task   Task? @relation(fields: [taskId], references: [id])
+  taskId String?
 }
 
 model Event {
-  id          String     @id @default(uuid())
-  title       String
-  date        DateTime
-  scope       EventScope @default(COMPANY)
-  createdById String
-  createdAt   DateTime   @default(now())
+  id    String      @id @default(cuid())
+  title String
+  date  DateTime
+  scope EventScope  @default(COMPANY)
 
-  createdBy    User   @relation("EventCreator", fields: [createdById], references: [id])
+  createdBy   User   @relation("EventsCreated", fields: [createdById], references: [id])
+  createdById String
+
   participants User[] @relation("EventParticipants")
 }
+

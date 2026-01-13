@@ -1,63 +1,69 @@
-const todoService = require("../services/todoService");
+const { z } = require("zod");
+const {
+  createTodo,
+  listTodosForUser,
+  updateTodo,
+  deleteTodo,
+} = require("../services/todoService");
 
-async function createTodo(req, res, next) {
+const createTodoSchema = z.object({
+  body: z.object({
+    title: z.string().min(1),
+    taskId: z.string().optional(),
+  }),
+});
+
+const updateTodoSchema = z.object({
+  body: z.object({
+    title: z.string().optional(),
+    completed: z.boolean().optional(),
+  }),
+});
+
+async function createTodoHandler(req, res, next) {
   try {
-    const todo = await todoService.createTodo(req.body, req.user.userId);
-    res.status(201).json(todo);
-  } catch (error) {
-    next(error);
+    const { body } = createTodoSchema.parse({ body: req.body });
+    const todo = await createTodo(body, req.user.id);
+    res.status(201).json({ todo });
+  } catch (err) {
+    next(err);
   }
 }
 
-async function getTodos(req, res, next) {
+async function listTodosHandler(req, res, next) {
   try {
-    const todos = await todoService.getTodosForUser(req.user.userId, req.user.role);
-    res.json(todos);
-  } catch (error) {
-    next(error);
+    const todos = await listTodosForUser(req.user);
+    res.json({ todos });
+  } catch (err) {
+    next(err);
   }
 }
 
-async function updateTodo(req, res, next) {
+async function updateTodoHandler(req, res, next) {
+  try {
+    const { body } = updateTodoSchema.parse({ body: req.body });
+    const { id } = req.params;
+    const todo = await updateTodo(id, req.user, body);
+    res.json({ todo });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function deleteTodoHandler(req, res, next) {
   try {
     const { id } = req.params;
-    const todo = await todoService.updateTodo(
-      id,
-      req.body,
-      req.user.userId,
-      req.user.role
-    );
-    res.json(todo);
-  } catch (error) {
-    if (error.message === "Todo not found") {
-      return res.status(404).json({ error: error.message });
-    }
-    if (error.message.includes("can only")) {
-      return res.status(403).json({ error: error.message });
-    }
-    next(error);
-  }
-}
-
-async function deleteTodo(req, res, next) {
-  try {
-    const { id } = req.params;
-    const result = await todoService.deleteTodo(id, req.user.userId, req.user.role);
-    res.json(result);
-  } catch (error) {
-    if (error.message === "Todo not found") {
-      return res.status(404).json({ error: error.message });
-    }
-    if (error.message.includes("can only")) {
-      return res.status(403).json({ error: error.message });
-    }
-    next(error);
+    await deleteTodo(id, req.user);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
   }
 }
 
 module.exports = {
-  createTodo,
-  getTodos,
-  updateTodo,
-  deleteTodo,
+  createTodoHandler,
+  listTodosHandler,
+  updateTodoHandler,
+  deleteTodoHandler,
 };
+
