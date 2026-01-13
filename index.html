@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OrbitWork - Employee Management Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- React via CDN -->
+    <script
+      crossorigin
+      src="https://unpkg.com/react@18/umd/react.development.js"
+    ></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+    ></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useMemo, createContext, useContext } = React;
+
+      const ROLES = {
+        EMPLOYER: "employer",
+        EMPLOYEE: "employee",
+      };
+
+      const RoleContext = createContext(null);
+
+      const initialUsers = [
+        { id: "u1", name: "Alex Rivera", role: ROLES.EMPLOYER, department: "People Operations" },
+        { id: "u2", name: "Jordan Lee", role: ROLES.EMPLOYEE, department: "Engineering" },
+        { id: "u3", name: "Taylor Chen", role: ROLES.EMPLOYEE, department: "Design" },
+        { id: "u4", name: "Morgan Patel", role: ROLES.EMPLOYEE, department: "Customer Success" },
+      ];
+
+      const initialTasks = [
+        {
+          id: "t1",
+          title: "Onboard new backend engineer",
+          description: "Set up accounts, access, and first 2-week onboarding plan.",
+          assignedTo: ["u2"],
+          status: "In Progress",
+          priority: "High",
+          dueDate: "2026-01-20",
+        },
+        {
+          id: "t2",
+          title: "Quarterly review forms",
+          description: "Prepare templates and share with managers.",
+          assignedTo: ["u1"],
+          status: "Pending",
+          priority: "Medium",
+          dueDate: "2026-01-25",
+        },
+        {
+          id: "t3",
+          title: "Design hiring page refresh",
+          description: "Update careers page visuals and copy.",
+          assignedTo: ["u3"],
+          status: "Completed",
+          priority: "Low",
+          dueDate: "2026-01-10",
+        },
+        {
+          id: "t4",
+          title: "Customer Q1 training sessions",
+          description: "Plan customer webinars with success team.",
+          assignedTo: ["u4"],
+          status: "In Progress",
+          priority: "High",
+          dueDate: "2026-01-30",
+        },
+      ];
+
+      const initialTodos = [
+        { id: "td1", text: "Review task requirements", completed: true, userId: "u2" },
+        { id: "td2", text: "Sync with design on empty states", completed: false, userId: "u2" },
+        { id: "td3", text: "Draft email to managers", completed: false, userId: "u1" },
+      ];
+
+      const initialEvents = [
+        {
+          id: "e1",
+          title: "All-hands meeting",
+          date: "2026-01-16",
+          type: "Company-wide",
+          participants: ["u1", "u2", "u3", "u4"],
+        },
+        {
+          id: "e2",
+          title: "Engineering sprint planning",
+          date: "2026-01-15",
+          type: "Team",
+          participants: ["u2"],
+        },
+        {
+          id: "e3",
+          title: "Customer feedback review",
+          date: "2026-01-18",
+          type: "Team",
+          participants: ["u4"],
+        },
+      ];
+
+      function useRole() {
+        const ctx = useContext(RoleContext);
+        if (!ctx) throw new Error("RoleContext not found");
+        return ctx;
+      }
+
+      function RoleGuard({ allow, children }) {
+        const { role } = useRole();
+        if (!allow.includes(role)) return null;
+        return children;
+      }
+
+      function Header() {
+        const { role, setRole, users, activeUserId, setActiveUserId } = useRole();
+        const activeUser = users.find((u) => u.id === activeUserId);
+        const employeeUsers = users.filter((u) => u.role === ROLES.EMPLOYEE);
+
+        return (
+          <header className="site-header">
+            <div className="container header-inner">
+              <div className="logo">
+                <span className="logo-mark">∑</span>
+                <span className="logo-text">
+                  <span className="logo-name">OrbitWork</span>
+                  <span className="logo-tagline">Employee management</span>
+                </span>
+              </div>
+              <div className="header-cta">
+                <div className="role-toggle">
+                  <button
+                    className={
+                      "role-pill" + (role === ROLES.EMPLOYER ? " role-pill-active" : "")
+                    }
+                    onClick={() => setRole(ROLES.EMPLOYER)}
+                  >
+                    Employer
+                  </button>
+                  <button
+                    className={
+                      "role-pill" + (role === ROLES.EMPLOYEE ? " role-pill-active" : "")
+                    }
+                    onClick={() => setRole(ROLES.EMPLOYEE)}
+                  >
+                    Employee
+                  </button>
+                </div>
+                <select
+                  className="user-select"
+                  value={activeUserId}
+                  onChange={(e) => setActiveUserId(e.target.value)}
+                >
+                  {[activeUser, ...employeeUsers].map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} {u.role === ROLES.EMPLOYER ? "• Employer" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </header>
+        );
+      }
+
+      function OverviewHero({ stats }) {
+        const { role, users, activeUserId } = useRole();
+        const activeUser = users.find((u) => u.id === activeUserId);
+
+        const isEmployer = role === ROLES.EMPLOYER;
+
+        return (
+          <section className="hero">
+            <div className="container hero-inner">
+              <div className="hero-content">
+                <div className="hero-pill">
+                  <span className="pill-dot" />
+                  <span className="pill-text">
+                    {isEmployer ? "Company-wide overview" : "Your work at a glance"}
+                  </span>
+                </div>
+                <h1 className="hero-title">
+                  {isEmployer
+                    ? "Keep every employee aligned and supported."
+                    : `Welcome back, ${activeUser?.name?.split(" ")[0] || "there"}.`}
+                </h1>
+                <p className="hero-subtitle">
+                  {isEmployer
+                    ? "Track workload, unblock teams, and celebrate progress across the company from a single, focused dashboard."
+                    : "See your tasks, deadlines, and team events in one calm workspace designed to keep you moving without the noise."}
+                </p>
+                <div className="hero-actions">
+                  <button className="btn btn-primary hero-primary">
+                    {isEmployer ? "Create task" : "View my tasks"}
+                  </button>
+                  <button className="btn btn-ghost">
+                    {isEmployer ? "Schedule event" : "Open calendar"}
+                  </button>
+                </div>
+                <div className="hero-meta">
+                  <div className="meta-item">
+                    <span className="meta-label">
+                      {isEmployer ? "Total employees" : "Tasks assigned"}
+                    </span>
+                    <span className="meta-value">
+                      {isEmployer ? stats.totalEmployees : stats.myTasks}
+                    </span>
+                  </div>
+                  <div className="meta-divider" />
+                  <div className="meta-item">
+                    <span className="meta-label">
+                      {isEmployer ? "Tasks completed this week" : "Completed this week"}
+                    </span>
+                    <span className="meta-value">{stats.completedThisWeek}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hero-visual">
+                <div className="hero-card hero-card-main">
+                  <div className="hero-card-header">
+                    <span className="card-title">
+                      {isEmployer ? "Task progress overview" : "My workload"}
+                    </span>
+                    <span className="card-badge">
+                      {Math.round(stats.completionRate)}% complete
+                    </span>
+                  </div>
+                  <div className="hero-card-metric">
+                    <span className="metric-label">
+                      {isEmployer ? "Active tasks across teams" : "Active tasks this week"}
+                    </span>
+                    <span className="metric-value">{stats.activeTasks}</span>
+                    <span className="metric-trend trend-up">
+                      {stats.deltaText || "+ steady"}
+                    </span>
+                  </div>
+                  <div className="hero-card-chart">
+                    <div className="chart-line" />
+                    <div className="chart-line chart-line-faint" />
+                    <div className="chart-dots">
+                      <span className="dot dot-1" />
+                      <span className="dot dot-2" />
+                      <span className="dot dot-3" />
+                      <span className="dot dot-4" />
+                    </div>
+                  </div>
+                  <div className="hero-card-footer">
+                    <div className="mini-metric">
+                      <span className="mini-label">Pending</span>
+                      <span className="mini-value">{stats.pending}</span>
+                    </div>
+                    <div className="mini-metric">
+                      <span className="mini-label">In progress</span>
+                      <span className="mini-value">{stats.inProgress}</span>
+                    </div>
+                    <div className="mini-metric">
+                      <span className="mini-label">Completed</span>
+                      <span className="mini-value">{stats.completed}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="hero-side-cards">
+                  <div className="hero-card hero-card-side">
+                    <div className="side-label">
+                      {isEmployer ? "Upcoming events" : "Next event"}
+                    </div>
+                    <div className="side-value">{stats.upcomingEvents}</div>
+                    <div className="side-pill pill-soft">
+                      {isEmployer ? "Company & teams" : stats.nextEventLabel}
+                    </div>
+                  </div>
+
+                  <div className="hero-card hero-card-side">
+                    <div className="side-label">
+                      {isEmployer ? "Employee workload" : "Today's focus"}
+                    </div>
+                    <div className="side-value good">
+                      {isEmployer ? `${stats.workloadBalanced}%` : stats.todayFocusCount}
+                    </div>
+                    <div className="side-pill">
+                      {isEmployer ? "Balanced" : "Stay on track"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        );
+      }
+
+      function TaskCard({ task, users, isEmployerView, onUpdateStatus, onDelete }) {
+        const assignees = task.assignedTo
+          .map((id) => users.find((u) => u.id === id)?.name)
+          .filter(Boolean)
+          .join(", ");
+
+        return (
+          <article className="feature-card task-card">
+            <div className="task-card-header">
+              <div>
+                <h3 className="feature-title">{task.title}</h3>
+                <p className="task-meta">
+                  {assignees && <span className="chip chip-soft">{assignees}</span>}
+                  <span className="chip chip-outline">{task.priority} priority</span>
+                  <span className="chip chip-muted">
+                    Due {new Date(task.dueDate).toLocaleDateString()}
+                  </span>
+                </p>
+              </div>
+              {isEmployerView && (
+                <button className="chip chip-danger" onClick={() => onDelete(task.id)}>
+                  Remove
+                </button>
+              )}
+            </div>
+            {task.description && (
+              <p className="feature-body">{task.description}</p>
+            )}
+            <div className="task-status-row">
+              <span className="task-status-label">Status</span>
+              <select
+                className="task-status-select"
+                value={task.status}
+                onChange={(e) => onUpdateStatus(task.id, e.target.value)}
+              >
+                <option>Pending</option>
+                <option>In Progress</option>
+                <option>Completed</option>
+              </select>
+            </div>
+          </article>
+        );
+      }
+
+      function EventCard({ event, users }) {
+        const participantNames = event.participants
+          .map((id) => users.find((u) => u.id === id)?.name)
+          .filter(Boolean)
+          .join(", ");
+
+        return (
+          <article className="feature-card event-card">
+            <div className="event-header">
+              <div className="feature-icon feature-icon-blue" />
+              <div>
+                <h3 className="feature-title">{event.title}</h3>
+                <p className="feature-body event-body">
+                  <span className="chip chip-soft">{event.type}</span>
+                  <span className="chip chip-muted">
+                    {new Date(event.date).toLocaleDateString(undefined, {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
+                </p>
+              </div>
+            </div>
+            {participantNames && (
+              <p className="feature-body">Participants: {participantNames}</p>
+            )}
+          </article>
+        );
+      }
+
+      function TodoItem({ todo, onToggle }) {
+        return (
+          <label className="todo-item">
+            <input
+              type="checkbox"
+              checked={todo.completed}
+              onChange={() => onToggle(todo.id)}
+            />
+            <span className={todo.completed ? "todo-text todo-text-completed" : "todo-text"}>
+              {todo.text}
+            </span>
+          </label>
+        );
+      }
+
+      function EmployerDashboard({ tasks, events, users, onTaskUpdate, onTaskDelete, onCreateTask, onCreateEvent }) {
+        const [taskDraft, setTaskDraft] = useState({
+          title: "",
+          description: "",
+          assignedTo: users.filter((u) => u.role === ROLES.EMPLOYEE).map((u) => u.id),
+          priority: "Medium",
+          dueDate: "",
+        });
+
+        const [eventDraft, setEventDraft] = useState({
+          title: "",
+          date: "",
+          type: "Company-wide",
+        });
+
+        const overviewStats = useMemo(() => {
+          const totalEmployees = users.filter((u) => u.role === ROLES.EMPLOYEE).length;
+          const pending = tasks.filter((t) => t.status === "Pending").length;
+          const inProgress = tasks.filter((t) => t.status === "In Progress").length;
+          const completed = tasks.filter((t) => t.status === "Completed").length;
+          const activeTasks = pending + inProgress;
+          const completedThisWeek = completed;
+          const completionRate = tasks.length
+            ? (completed / tasks.length) * 100
+            : 0;
+
+          return {
+            totalEmployees,
+            activeTasks,
+            completedThisWeek,
+            completionRate,
+            deltaText: "+12% vs last week",
+            pending,
+            inProgress,
+            completed,
+            workloadBalanced: 86,
+            upcomingEvents: events.length,
+          };
+        }, [tasks, users, events]);
+
+        const handleCreateTask = (e) => {
+          e.preventDefault();
+          if (!taskDraft.title || !taskDraft.dueDate) return;
+          onCreateTask(taskDraft);
+          setTaskDraft({
+            ...taskDraft,
+            title: "",
+            description: "",
+          });
+        };
+
+        const handleCreateEvent = (e) => {
+          e.preventDefault();
+          if (!eventDraft.title || !eventDraft.date) return;
+          onCreateEvent(eventDraft);
+          setEventDraft({ ...eventDraft, title: "", date: "" });
+        };
+
+        return (
+          <>
+            <OverviewHero stats={overviewStats} />
+
+            <section className="logos">
+              <div className="container logos-inner">
+                <p className="logos-label">Teams you'll keep aligned</p>
+                <div className="logos-row">
+                  <span className="logo-pill">Engineering</span>
+                  <span className="logo-pill">Design</span>
+                  <span className="logo-pill">People Ops</span>
+                  <span className="logo-pill">Customer Success</span>
+                  <span className="logo-pill">Revenue</span>
+                </div>
+              </div>
+            </section>
+
+            <section className="features">
+              <div className="container">
+                <div className="section-heading">
+                  <h2 className="section-title">Task and event management</h2>
+                  <p className="section-subtitle">
+                    Create, assign, and track work across teams without losing the calm,
+                    modern feel of the dashboard.
+                  </p>
+                </div>
+                <div className="feature-grid">
+                  <article className="feature-card">
+                    <div className="feature-icon feature-icon-blue" />
+                    <h3 className="feature-title">Company tasks</h3>
+                    <p className="feature-body">
+                      Create, assign, and monitor work across every department from a single
+                      place.
+                    </p>
+                    {tasks.map((task) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        users={users}
+                        isEmployerView
+                        onUpdateStatus={onTaskUpdate}
+                        onDelete={onTaskDelete}
+                      />
+                    ))}
+                  </article>
+
+                  <article className="feature-card">
+                    <div className="feature-icon feature-icon-violet" />
+                    <h3 className="feature-title">Create task</h3>
+                    <p className="feature-body">
+                      Capture the essentials in seconds, then let the team move it forward.
+                    </p>
+                    <form className="stack" onSubmit={handleCreateTask}>
+                      <input
+                        className="field"
+                        placeholder="Task title"
+                        value={taskDraft.title}
+                        onChange={(e) =>
+                          setTaskDraft((d) => ({ ...d, title: e.target.value }))
+                        }
+                      />
+                      <textarea
+                        className="field"
+                        rows="2"
+                        placeholder="Short description"
+                        value={taskDraft.description}
+                        onChange={(e) =>
+                          setTaskDraft((d) => ({ ...d, description: e.target.value }))
+                        }
+                      />
+                      <div className="inline-fields">
+                        <select
+                          className="field"
+                          value={taskDraft.priority}
+                          onChange={(e) =>
+                            setTaskDraft((d) => ({ ...d, priority: e.target.value }))
+                          }
+                        >
+                          <option>Low</option>
+                          <option>Medium</option>
+                          <option>High</option>
+                        </select>
+                        <input
+                          className="field"
+                          type="date"
+                          value={taskDraft.dueDate}
+                          onChange={(e) =>
+                            setTaskDraft((d) => ({ ...d, dueDate: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <button className="btn btn-primary" type="submit">
+                        Add task
+                      </button>
+                    </form>
+                  </article>
+
+                  <article className="feature-card">
+                    <div className="feature-icon feature-icon-amber" />
+                    <h3 className="feature-title">Events & rituals</h3>
+                    <p className="feature-body">
+                      Keep everyone aware of the next company moment, from all‑hands to
+                      team rituals.
+                    </p>
+                    {events.map((event) => (
+                      <EventCard key={event.id} event={event} users={users} />
+                    ))}
+                    <form className="stack stack-tight" onSubmit={handleCreateEvent}>
+                      <input
+                        className="field"
+                        placeholder="Event title"
+                        value={eventDraft.title}
+                        onChange={(e) =>
+                          setEventDraft((d) => ({ ...d, title: e.target.value }))
+                        }
+                      />
+                      <div className="inline-fields">
+                        <input
+                          className="field"
+                          type="date"
+                          value={eventDraft.date}
+                          onChange={(e) =>
+                            setEventDraft((d) => ({ ...d, date: e.target.value }))
+                          }
+                        />
+                        <select
+                          className="field"
+                          value={eventDraft.type}
+                          onChange={(e) =>
+                            setEventDraft((d) => ({ ...d, type: e.target.value }))
+                          }
+                        >
+                          <option>Company-wide</option>
+                          <option>Team</option>
+                        </select>
+                      </div>
+                      <button className="btn btn-ghost" type="submit">
+                        Add event
+                      </button>
+                    </form>
+                  </article>
+                </div>
+              </div>
+            </section>
+          </>
+        );
+      }
+
+      function EmployeeDashboard({ tasks, todos, events, users, onToggleTodo, onCreateTodo }) {
+        const { activeUserId } = useRole();
+        const me = users.find((u) => u.id === activeUserId);
+
+        const myTasks = tasks.filter((t) => t.assignedTo.includes(activeUserId));
+        const myCompleted = myTasks.filter((t) => t.status === "Completed").length;
+        const myTodos = todos.filter((td) => td.userId === activeUserId);
+        const myUpcomingEvents = events.filter((e) =>
+          e.participants.includes(activeUserId)
+        );
+
+        const upcomingDeadlines = myTasks
+          .slice()
+          .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
+          .slice(0, 3);
+
+        const stats = {
+          totalEmployees: users.filter((u) => u.role === ROLES.EMPLOYEE).length,
+          myTasks: myTasks.length,
+          completedThisWeek: myCompleted,
+          completionRate: myTasks.length ? (myCompleted / myTasks.length) * 100 : 0,
+          deltaText: "+ you're on track",
+          pending: myTasks.filter((t) => t.status === "Pending").length,
+          inProgress: myTasks.filter((t) => t.status === "In Progress").length,
+          completed: myCompleted,
+          workloadBalanced: 92,
+          upcomingEvents: myUpcomingEvents.length,
+          todayFocusCount: upcomingDeadlines.length || myTasks.length || 0,
+          nextEventLabel:
+            myUpcomingEvents[0] &&
+            new Date(myUpcomingEvents[0].date).toLocaleDateString(undefined, {
+              weekday: "short",
+            }),
+        };
+
+        const [todoDraft, setTodoDraft] = useState("");
+
+        const handleCreateTodo = (e) => {
+          e.preventDefault();
+          if (!todoDraft.trim()) return;
+          onCreateTodo({
+            text: todoDraft.trim(),
+            userId: activeUserId,
+          });
+          setTodoDraft("");
+        };
+
+        return (
+          <>
+            <OverviewHero stats={stats} />
+
+            <section className="logos">
+              <div className="container logos-inner">
+                <p className="logos-label">You're working with</p>
+                <div className="logos-row">
+                  {users
+                    .filter((u) => u.id !== me.id)
+                    .map((u) => (
+                      <span key={u.id} className="logo-pill">
+                        {u.name.split(" ")[0]} · {u.department}
+                      </span>
+                    ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="features">
+              <div className="container">
+                <div className="section-heading">
+                  <h2 className="section-title">Your workbench</h2>
+                  <p className="section-subtitle">
+                    Everything assigned to you, plus a calm personal todo list that only you
+                    can see.
+                  </p>
+                </div>
+                <div className="feature-grid">
+                  <article className="feature-card">
+                    <div className="feature-icon feature-icon-blue" />
+                    <h3 className="feature-title">My tasks</h3>
+                    <p className="feature-body">
+                      Stay ahead of what's next with a focused view of your assigned work.
+                    </p>
+                    {myTasks.map((task) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        users={users}
+                        isEmployerView={false}
+                        onUpdateStatus={() => {}}
+                        onDelete={() => {}}
+                      />
+                    ))}
+                  </article>
+
+                  <article className="feature-card">
+                    <div className="feature-icon feature-icon-violet" />
+                    <h3 className="feature-title">Personal todos</h3>
+                    <p className="feature-body">
+                      Quiet notes and reminders that stay private unless you choose to share
+                      them.
+                    </p>
+                    <form className="stack" onSubmit={handleCreateTodo}>
+                      <input
+                        className="field"
+                        placeholder="Add a personal todo"
+                        value={todoDraft}
+                        onChange={(e) => setTodoDraft(e.target.value)}
+                      />
+                    </form>
+                    <div className="stack stack-tight">
+                      {myTodos.map((todo) => (
+                        <TodoItem key={todo.id} todo={todo} onToggle={onToggleTodo} />
+                      ))}
+                    </div>
+                  </article>
+
+                  <article className="feature-card">
+                    <div className="feature-icon feature-icon-amber" />
+                    <h3 className="feature-title">Events & calendar</h3>
+                    <p className="feature-body">
+                      See upcoming company and team moments in a simple, timeline‑style
+                      calendar.
+                    </p>
+                    <ul className="event-list">
+                      {myUpcomingEvents
+                        .slice()
+                        .sort((a, b) => new Date(a.date) - new Date(b.date))
+                        .map((event) => (
+                          <li key={event.id} className="event-row">
+                            <span className="event-date-chip">
+                              {new Date(event.date).toLocaleDateString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </span>
+                            <div className="event-row-main">
+                              <span className="event-title">{event.title}</span>
+                              <span className="event-type">{event.type}</span>
+                            </div>
+                          </li>
+                        ))}
+                    </ul>
+                  </article>
+                </div>
+              </div>
+            </section>
+          </>
+        );
+      }
+
+      function DashboardRoutes({
+        role,
+        tasks,
+        events,
+        users,
+        todos,
+        onTaskUpdate,
+        onTaskDelete,
+        onCreateTask,
+        onCreateEvent,
+        onToggleTodo,
+        onCreateTodo,
+      }) {
+        if (role === ROLES.EMPLOYER) {
+          return (
+            <EmployerDashboard
+              tasks={tasks}
+              events={events}
+              users={users}
+              onTaskUpdate={onTaskUpdate}
+              onTaskDelete={onTaskDelete}
+              onCreateTask={onCreateTask}
+              onCreateEvent={onCreateEvent}
+            />
+          );
+        }
+
+        return (
+          <EmployeeDashboard
+            tasks={tasks}
+            todos={todos}
+            events={events}
+            users={users}
+            onToggleTodo={onToggleTodo}
+            onCreateTodo={onCreateTodo}
+          />
+        );
+      }
+
+      function App() {
+        const [role, setRole] = useState(ROLES.EMPLOYER);
+        const [users] = useState(initialUsers);
+        const [activeUserId, setActiveUserId] = useState("u1");
+        const [tasks, setTasks] = useState(initialTasks);
+        const [todos, setTodos] = useState(initialTodos);
+        const [events, setEvents] = useState(initialEvents);
+
+        const handleTaskStatusUpdate = (taskId, status) => {
+          setTasks((prev) =>
+            prev.map((t) => (t.id === taskId ? { ...t, status } : t))
+          );
+        };
+
+        const handleTaskDelete = (taskId) => {
+          setTasks((prev) => prev.filter((t) => t.id !== taskId));
+        };
+
+        const handleCreateTask = (draft) => {
+          setTasks((prev) => [
+            {
+              ...draft,
+              id: `t${prev.length + 1}`,
+              assignedTo: draft.assignedTo && draft.assignedTo.length
+                ? draft.assignedTo
+                : [activeUserId],
+              status: "Pending",
+            },
+            ...prev,
+          ]);
+        };
+
+        const handleCreateEvent = (draft) => {
+          setEvents((prev) => [
+            {
+              ...draft,
+              id: `e${prev.length + 1}`,
+              participants: users.map((u) => u.id),
+            },
+            ...prev,
+          ]);
+        };
+
+        const handleToggleTodo = (id) => {
+          setTodos((prev) =>
+            prev.map((t) =>
+              t.id === id ? { ...t, completed: !t.completed } : t
+            )
+          );
+        };
+
+        const handleCreateTodo = ({ text, userId }) => {
+          setTodos((prev) => [
+            { id: `td${prev.length + 1}`, text, completed: false, userId },
+            ...prev,
+          ]);
+        };
+
+        const value = {
+          role,
+          setRole,
+          users,
+          activeUserId,
+          setActiveUserId,
+        };
+
+        return (
+          <RoleContext.Provider value={value}>
+            <div className="page">
+              <Header />
+              <main>
+                <DashboardRoutes
+                  role={role}
+                  tasks={tasks}
+                  events={events}
+                  users={users}
+                  todos={todos}
+                  onTaskUpdate={handleTaskStatusUpdate}
+                  onTaskDelete={handleTaskDelete}
+                  onCreateTask={handleCreateTask}
+                  onCreateEvent={handleCreateEvent}
+                  onToggleTodo={handleToggleTodo}
+                  onCreateTodo={handleCreateTodo}
+                />
+              </main>
+
+              <footer className="site-footer">
+                <div className="container footer-inner">
+                  <span className="footer-brand">© 2026 OrbitWork</span>
+                  <div className="footer-links">
+                    <a href="#" className="footer-link">
+                      Privacy
+                    </a>
+                    <a href="#" className="footer-link">
+                      Terms
+                    </a>
+                    <a href="#" className="footer-link">
+                      Status
+                    </a>
+                  </div>
+                </div>
+              </footer>
+            </div>
+          </RoleContext.Provider>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>

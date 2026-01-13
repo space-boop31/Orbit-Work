@@ -1,0 +1,88 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYER
+  EMPLOYEE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum EventScope {
+  COMPANY
+  TEAM
+}
+
+model User {
+  id          String   @id @default(uuid())
+  name        String
+  email       String   @unique
+  password    String
+  role        Role
+  department  String?
+  createdAt   DateTime @default(now())
+
+  createdTasks    Task[]    @relation("TaskCreator")
+  assignedTasks   Task[]    @relation("TaskAssignee")
+  todos           Todo[]
+  createdEvents   Event[]   @relation("EventCreator")
+  participantEvents Event[] @relation("EventParticipants")
+}
+
+model Task {
+  id          String       @id @default(uuid())
+  title       String
+  description String?
+  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus   @default(PENDING)
+  dueDate     DateTime?
+  createdById String
+  createdAt   DateTime     @default(now())
+
+  createdBy User    @relation("TaskCreator", fields: [createdById], references: [id])
+  assignedTo User[] @relation("TaskAssignee")
+  todos      Todo[]
+}
+
+model Todo {
+  id        String   @id @default(uuid())
+  title     String
+  completed Boolean  @default(false)
+  userId    String
+  taskId    String?
+  createdAt DateTime @default(now())
+
+  user User  @relation(fields: [userId], references: [id])
+  task Task? @relation(fields: [taskId], references: [id])
+}
+
+model Event {
+  id          String     @id @default(uuid())
+  title       String
+  date        DateTime
+  scope       EventScope @default(COMPANY)
+  createdById String
+  createdAt   DateTime   @default(now())
+
+  createdBy    User   @relation("EventCreator", fields: [createdById], references: [id])
+  participants User[] @relation("EventParticipants")
+}
